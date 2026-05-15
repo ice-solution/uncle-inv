@@ -1,0 +1,66 @@
+# =============================================================================
+# Apache 2.4+ — 對外 :80（Cloudflare Flexible）→ 反代到本機 Node Express :7127
+# =============================================================================
+#
+# 【專案在伺服器上的目錄】（請與 systemd WorkingDirectory 一致）
+#   /var/www/pickleball-inv
+#   內應有：server.js、package.json、public/、.env、node_modules/
+#
+# 首次部署可例如：
+#   sudo mkdir -p /var/www/pickleball-inv
+#   sudo chown -R $USER:www-data /var/www/pickleball-inv
+#   # 上傳或 git clone 專案到該目錄後：
+#   cd /var/www/pickleball-inv && npm ci && cp .env.example .env && nano .env
+#
+# 【DocumentRoot】
+#   本站全部由 Express 提供，Apache 只做 Proxy；但 VirtualHost 仍須有 DocumentRoot。
+#   請建立下列「空資料夾」僅作語法佔位（不要放公開檔案；對外一律走反代）：
+#   sudo mkdir -p /var/www/pickleball-inv/apache-dummy
+#
+# Cloudflare Flexible：訪客↔CF 為 HTTPS；CF↔origin 為 HTTP:80。勿在 origin 強制 301 到 https://。
+#
+# Enable modules:
+#   sudo a2enmod proxy proxy_http headers rewrite
+#   sudo systemctl restart apache2
+#
+# Install site:
+#   sudo cp deploy/apache2-pickleball-inv.conf.example /etc/apache2/sites-available/pickleball-inv.conf
+#   sudo nano /etc/apache2/sites-available/pickleball-inv.conf
+#   sudo a2ensite pickleball-inv.conf
+#   sudo apache2ctl configtest && sudo systemctl reload apache2
+#
+# Node 監聽 127.0.0.1:7127 → .env 設 PORT=7127（見 .env.example）
+# =============================================================================
+
+<VirtualHost *:80>
+    ServerName invitation.picklevibes.hk
+    ServerAdmin webmaster@localhost
+
+    # 必須存在於磁碟；純反代時不對外提供此目錄內容（見檔頭說明）
+    DocumentRoot /var/www/pickleball-inv
+    <Directory "/var/www/pickleball-inv">
+        Options -Indexes
+        AllowOverride None
+        Require all denied
+    </Directory>
+
+    ProxyPreserveHost On
+
+    RequestHeader unset X-Forwarded-Proto
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader unset X-Forwarded-Port
+    RequestHeader set X-Forwarded-Port "443"
+
+    # 可選：真實客戶 IP（需 a2enmod remoteip + Cloudflare IP 列表）
+    # RemoteIPHeader CF-Connecting-IP
+
+    ProxyPass        / http://127.0.0.1:7127/
+    ProxyPassReverse / http://127.0.0.1:7127/
+
+    ErrorLog ${APACHE_LOG_DIR}/pickleball-inv-error.log
+    CustomLog ${APACHE_LOG_DIR}/pickleball-inv-access.log combined
+</VirtualHost>
+
+# -----------------------------------------------------------------------------
+# 選用：Cloudflare 改 Full/Strict 且 origin 有 TLS 憑證時再加 <VirtualHost *:443> …
+# -----------------------------------------------------------------------------
