@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>簽到後台 — Pickle Vibes</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <style>
+    :root {
+      --bg: #080810;
+      --panel: #12121c;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: rgba(255, 255, 255, 0.92);
+      --muted: rgba(180, 255, 255, 0.55);
+      --accent: #00f5ff;
+      --accent-pink: #ff3ec9;
+      --ok: #5dffa8;
+      --err: #ff6b8a;
+      --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 2.5rem;
+    }
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+    .sub {
+      margin: 0 0 1.25rem;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    input[type="text"],
+    input[type="password"],
+    input[type="search"] {
+      width: 100%;
+      padding: 0.55rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0a0a12;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    input:focus {
+      outline: 2px solid rgba(0, 245, 255, 0.35);
+      border-color: var(--accent);
+    }
+    .field { margin-bottom: 0.85rem; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.55rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent-pink), #c4007a);
+      color: #fff;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .toolbar .search-wrap { flex: 1 1 220px; min-width: 180px; }
+    .stats {
+      font-size: 0.85rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .msg {
+      margin: 0.75rem 0 0;
+      font-size: 0.9rem;
+      color: var(--err);
+    }
+    .msg.ok { color: var(--ok); }
+    .hidden { display: none !important; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 0.55rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr.checked-in td { background: rgba(93, 255, 168, 0.06); }
+    .col-check { width: 2.5rem; text-align: center; }
+    .col-check input {
+      width: 1.1rem;
+      height: 1.1rem;
+      cursor: pointer;
+      accent-color: var(--ok);
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 2rem 0.5rem;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 640px) {
+      .hide-sm { display: none; }
+      table { font-size: 0.82rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="loginView">
+      <h1>簽到後台</h1>
+      <p class="sub">請使用 .env 設定的帳號密碼登入</p>
+      <div class="card" style="max-width: 360px;">
+        <form id="loginForm">
+          <div class="field">
+            <label for="login">帳號</label>
+            <input id="login" name="login" type="text" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="password">密碼</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+          <button class="btn" type="submit">登入</button>
+          <p id="loginMsg" class="msg hidden" role="alert"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="adminView" class="hidden">
+      <div class="header-row">
+        <div>
+          <h1>簽到後台</h1>
+          <p class="sub">勾選第一欄即完成簽到</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="logoutBtn">登出</button>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="search-wrap">
+            <label for="search">搜尋（姓名 / 電話）</label>
+            <input id="search" type="search" placeholder="輸入姓名或電話…" autocomplete="off" />
+          </div>
+          <p class="stats" id="stats">—</p>
+        </div>
+        <p id="listMsg" class="msg hidden" role="alert"></p>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-check" scope="col">簽到</th>
+                <th scope="col">姓名</th>
+                <th scope="col">電話</th>
+                <th scope="col" class="hide-sm">機構</th>
+                <th scope="col">人數</th>
+                <th scope="col" class="hide-sm">登記時間</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const loginView = document.getElementById('loginView');
+    const adminView = document.getElementById('adminView');
+    const loginForm = document.getElementById('loginForm');
+    const loginMsg = document.getElementById('loginMsg');
+    const listMsg = document.getElementById('listMsg');
+    const tbody = document.getElementById('tbody');
+    const statsEl = document.getElementById('stats');
+    const searchInput = document.getElementById('search');
+
+    let searchTimer = null;
+    let rowsCache = [];
+
+    function showMsg(el, text, ok) {
+      el.textContent = text;
+      el.classList.toggle('hidden', !text);
+      el.classList.toggle('ok', !!ok);
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      try {
+        return new Date(iso).toLocaleString('zh-HK', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      } catch {
+        return '—';
+      }
+    }
+
+    function updateStats(rows) {
+      const total = rows.length;
+      const checked = rows.filter((r) => r.checkedIn).length;
+      statsEl.textContent = `共 ${total} 筆 · 已簽到 ${checked}`;
+    }
+
+    function renderRows(rows) {
+      rowsCache = rows;
+      updateStats(rows);
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">沒有符合的記錄</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows
+        .map(
+          (r) => `
+        <tr data-id="${r._id}" class="${r.checkedIn ? 'checked-in' : ''}">
+          <td class="col-check">
+            <input type="checkbox" aria-label="簽到 ${escapeHtml(r.name)}" data-id="${r._id}" ${r.checkedIn ? 'checked' : ''} />
+          </td>
+          <td>${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.phone)}</td>
+          <td class="hide-sm">${escapeHtml(r.organization)}</td>
+          <td>${r.guests}</td>
+          <td class="hide-sm">${formatDate(r.createdAt)}</td>
+        </tr>`
+        )
+        .join('');
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || res.statusText || 'Request failed');
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    async function loadList() {
+      showMsg(listMsg, '');
+      const q = searchInput.value.trim();
+      const url = q ? `/api/admin/rsvps?search=${encodeURIComponent(q)}` : '/api/admin/rsvps';
+      try {
+        const data = await api(url);
+        renderRows(data.rows || []);
+      } catch (e) {
+        if (e.status === 401) {
+          showAdmin(false);
+          showMsg(loginMsg, '登入已過期，請重新登入。');
+          return;
+        }
+        showMsg(listMsg, e.message || '無法載入列表');
+        tbody.innerHTML = '';
+      }
+    }
+
+    function showAdmin(on) {
+      loginView.classList.toggle('hidden', on);
+      adminView.classList.toggle('hidden', !on);
+    }
+
+    async function checkSession() {
+      try {
+        const data = await api('/api/admin/me');
+        if (data.authenticated) {
+          showAdmin(true);
+          await loadList();
+        } else {
+          showAdmin(false);
+        }
+      } catch {
+        showAdmin(false);
+      }
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      showMsg(loginMsg, '');
+      const login = document.getElementById('login').value.trim();
+      const password = document.getElementById('password').value;
+      try {
+        await api('/api/admin/login', {
+          method: 'POST',
+          body: JSON.stringify({ login, password }),
+        });
+        showAdmin(true);
+        searchInput.value = '';
+        await loadList();
+      } catch (err) {
+        showMsg(loginMsg, err.message || '登入失敗');
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      try {
+        await api('/api/admin/logout', { method: 'POST', body: '{}' });
+      } catch (_) {}
+      showAdmin(false);
+      loginForm.reset();
+    });
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadList, 280);
+    });
+
+    tbody.addEventListener('change', async (e) => {
+      const cb = e.target;
+      if (cb.type !== 'checkbox' || !cb.dataset.id) return;
+      const id = cb.dataset.id;
+      const checkedIn = cb.checked;
+      const row = cb.closest('tr');
+      cb.disabled = true;
+      try {
+        const data = await api(`/api/admin/rsvps/${id}/checkin`, {
+          method: 'PATCH',
+          body: JSON.stringify({ checkedIn }),
+        });
+        const updated = data.row;
+        if (row) {
+          row.classList.toggle('checked-in', !!updated.checkedIn);
+        }
+        const idx = rowsCache.findIndex((r) => r._id === id);
+        if (idx !== -1) {
+          rowsCache[idx] = { ...rowsCache[idx], ...updated };
+          updateStats(rowsCache);
+        }
+        showMsg(listMsg, '');
+      } catch (err) {
+        cb.checked = !checkedIn;
+        if (err.status === 401) {
+          showAdmin(false);
+          showMsg(loginMsg, '登入已過期，請重新登入。');
+        } else {
+          showMsg(listMsg, err.message || '更新簽到失敗');
+        }
+      } finally {
+        cb.disabled = false;
+      }
+    });
+
+    checkSession();
+  </script>
+</body>
+</html>

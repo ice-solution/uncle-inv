@@ -10,6 +10,14 @@ const mongoose = require('mongoose');
 
 const Rsvp = require('./models/Rsvp');
 const { sendNewInvitationEmail } = require('./lib/mailer');
+const {
+  getAdminCredentials,
+  isAdminAuthenticated,
+  requireAdmin,
+  createSessionToken,
+  setAdminSessionCookie,
+  clearAdminSessionCookie,
+} = require('./lib/adminAuth');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 7127;
@@ -76,6 +84,93 @@ app.post('/api/rsvp', async (req, res) => {
   } catch (err) {
     console.error('RSVP save error:', err);
     return res.status(500).json({ ok: false, error: 'Could not save RSVP.' });
+  }
+});
+
+app.get('/api/admin/me', (req, res) => {
+  const { login, password } = getAdminCredentials();
+  if (!login || !password) {
+    return res.status(503).json({ ok: false, configured: false });
+  }
+  return res.json({ ok: true, authenticated: isAdminAuthenticated(req) });
+});
+
+app.post('/api/admin/login', (req, res) => {
+  const { login, password } = getAdminCredentials();
+  if (!login || !password) {
+    return res.status(503).json({
+      ok: false,
+      error: 'Admin login is not configured. Set ADMIN_LOGIN and ADMIN_PASSWORD in .env.',
+    });
+  }
+
+  const bodyLogin = typeof req.body.login === 'string' ? req.body.login.trim() : '';
+  const bodyPassword = typeof req.body.password === 'string' ? req.body.password : '';
+  if (bodyLogin !== login || bodyPassword !== password) {
+    return res.status(401).json({ ok: false, error: 'Invalid login or password.' });
+  }
+
+  const token = createSessionToken();
+  setAdminSessionCookie(res, token);
+  return res.json({ ok: true });
+});
+
+app.post('/api/admin/logout', (req, res) => {
+  clearAdminSessionCookie(res);
+  return res.json({ ok: true });
+});
+
+app.get('/api/admin/rsvps', requireAdmin, async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ ok: false, error: 'Database unavailable.' });
+  }
+
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  const filter = {};
+  if (search) {
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escaped, 'i');
+    filter.$or = [{ name: re }, { phone: re }];
+  }
+
+  try {
+    const rows = await Rsvp.find(filter)
+      .sort({ createdAt: -1 })
+      .select('name phone organization guests checkedIn checkedInAt createdAt')
+      .lean()
+      .exec();
+    return res.json({ ok: true, rows });
+  } catch (err) {
+    console.error('[admin] list rsvps:', err);
+    return res.status(500).json({ ok: false, error: 'Could not load RSVPs.' });
+  }
+});
+
+app.patch('/api/admin/rsvps/:id/checkin', requireAdmin, async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ ok: false, error: 'Database unavailable.' });
+  }
+
+  const checkedIn = req.body.checkedIn === true;
+  try {
+    const doc = await Rsvp.findByIdAndUpdate(
+      req.params.id,
+      {
+        checkedIn,
+        checkedInAt: checkedIn ? new Date() : null,
+      },
+      { new: true, runValidators: true }
+    )
+      .select('name phone organization guests checkedIn checkedInAt')
+      .lean()
+      .exec();
+    if (!doc) {
+      return res.status(404).json({ ok: false, error: 'RSVP not found.' });
+    }
+    return res.json({ ok: true, row: doc });
+  } catch (err) {
+    console.error('[admin] checkin update:', err);
+    return res.status(500).json({ ok: false, error: 'Could not update check-in.' });
   }
 });
 
